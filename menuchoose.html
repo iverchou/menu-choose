@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>昨日花卷 - 互動點餐推薦</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4; padding: 20px; text-align: center; }
+        .container { max-width: 600px; margin: 0 auto; background-color: #fff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); }
+        h1 { color: #8B0000; } /* 深紅色標題 */
+        .question-box { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 8px; background-color: #f9f9f9; text-align: left; }
+        .result-box { margin-top: 30px; padding: 20px; background-color: #d4edda; color: #0d3d16; border: 1px solid #c3e6cb; border-radius: 8px; font-size: 1.2em; font-weight: bold; display: none; }
+        .options button { background-color: #4CAF50; color: white; border: none; padding: 10px 20px; margin: 5px; cursor: pointer; border-radius: 5px; font-size: 1em; transition: background-color 0.3s; }
+        .options button:hover { background-color: #45a049; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>昨日花卷 - 今日午餐推薦程式</h1>
+    <div id="app">
+        <div class="question-box">
+            <h3 id="question-text"></h3>
+            <div id="options-container" class="options">
+                </div>
+        </div>
+        
+        <div id="result" class="result-box">
+            您的推薦午餐是：<span id="final-dish"></span>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 菜單數據結構 (JavaScript Object) ---
+    const MENU = {
+        "主食": {
+            text: "Q1: 您想吃的**主食大類**是？",
+            options: {
+                "花卷、飯、麵 (單人主食)": "類型選擇",
+                "其他 (燒鍋子、合菜、排餐)": "其他"
+            }
+        },
+        "類型選擇": {
+            text: "Q2: 您比較偏愛哪一種**口感**呢？",
+            options: {
+                "花卷 (像捲餅，內餡豐富)": "花卷",
+                "火烤飯 (燉飯口感，烤製)": "火烤飯",
+                "灣式麵 (寬版麵體，有嚼勁)": "灣式麵"
+            }
+        },
+        "花卷": {
+            text: "Q3: 您選擇了【花卷】。想吃什麼**肉或海鮮**呢？",
+            options: {
+                "牛肉": "黑蒜油佐老饕菲力花卷",
+                "雞肉": "朴人赤雞炸花卷 (韓式風味)",
+                "豬肉": "彩鹽燻松阪豬花卷",
+                "海鮮": "煙燻鮭魚花卷"
+            }
+        },
+        "火烤飯": {
+            text: "Q3: 您選擇了【火烤飯】。您比較偏愛哪一種**風味**呢？",
+            options: {
+                "雞肉/經典": "叫化子雞火烤飯 (日式醬汁)",
+                "豬肉/獨特": "豆乳松阪豬火烤飯 (腐乳風味)",
+                "海鮮/紅醬": "深海火怪火烤飯 (特熬紅醬)",
+                "素食/清雅": "松露野菇火烤飯"
+            }
+        },
+        "灣式麵": {
+            text: "Q3: 您選擇了【灣式麵】。您比較偏愛哪一種**風味**呢？",
+            options: {
+                "海鮮/清炒": "清炒蒜香剝皮蝦灣式麵",
+                "雞肉/九層塔": "九層塔唐揚雞灣式麵",
+                "鮭魚/奶油": "粉色燻鮭灣式麵",
+                "素食/松露": "松露野菇灣式麵"
+            }
+        },
+        "其他": {
+            text: "Q2: 您比較想嘗試哪一種**特色餐點**呢？",
+            options: {
+                "燒鍋子 (暖湯)": "麻油松阪豬燒鍋子",
+                "中式合菜 (多人)": "中式合菜 (適合多人)",
+                "微生酮排餐 (健康)": "微生酮排餐 (鮮魚鴨胸排 / 黑蒜油老饕菲力)"
+            }
+        }
+    };
+
+    let currentState = "主食"; // 初始狀態從 '主食' 選項開始
+
+    const questionTextEl = document.getElementById('question-text');
+    const optionsContainerEl = document.getElementById('options-container');
+    const resultBoxEl = document.getElementById('result');
+    const finalDishEl = document.getElementById('final-dish');
+
+    /**
+     * 根據當前狀態渲染問題和選項按鈕
+     */
+    function renderQuestion() {
+        // 隱藏結果，顯示問答區
+        resultBoxEl.style.display = 'none';
+
+        const currentData = MENU[currentState];
+        if (!currentData) {
+            // 處理錯誤或結束
+            questionTextEl.innerHTML = "推薦結束或發生錯誤。";
+            optionsContainerEl.innerHTML = '<button onclick="resetApp()">重新開始</button>';
+            return;
+        }
+
+        // 設置問題文本
+        questionTextEl.innerHTML = currentData.text;
+        
+        // 清空舊選項
+        optionsContainerEl.innerHTML = ''; 
+
+        // 創建新按鈕
+        for (const [optionText, nextStateOrDish] of Object.entries(currentData.options)) {
+            const button = document.createElement('button');
+            button.textContent = optionText;
+            button.onclick = () => handleAnswer(nextStateOrDish);
+            optionsContainerEl.appendChild(button);
+        }
+    }
+
+    /**
+     * 處理使用者的點擊答案
+     * @param {string} nextValue - 答案所對應的下一個狀態名稱或最終菜色名稱
+     */
+    function handleAnswer(nextValue) {
+        // 檢查 nextValue 是否為最終菜色（即是否在 MENU 中有對應的狀態）
+        if (MENU.hasOwnProperty(nextValue)) {
+            // 答案是下一階段的狀態，更新狀態並渲染
+            currentState = nextValue;
+            renderQuestion();
+        } else {
+            // 答案是最終菜色，顯示結果
+            showResult(nextValue);
+        }
+    }
+
+    /**
+     * 顯示最終推薦結果
+     * @param {string} dishName - 最終菜色名稱
+     */
+    function showResult(dishName) {
+        questionTextEl.innerHTML = "🎉 恭喜您！您的午餐決定了！";
+        optionsContainerEl.innerHTML = '<button onclick="resetApp()">重新開始</button>';
+        
+        finalDishEl.textContent = dishName;
+        resultBoxEl.style.display = 'block';
+    }
+
+    /**
+     * 重設應用程式到初始狀態
+     */
+    function resetApp() {
+        currentState = "主食";
+        renderQuestion();
+    }
+
+    // 啟動程式：第一次渲染問題
+    renderQuestion();
+
+</script>
+
+</body>
+</html>
